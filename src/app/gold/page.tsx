@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { fetchMarketData, formatSnapshotTime, type MarketDataResult } from "@/lib/marketData";
 import {
   buildDailyGoldCoinSeries,
+  type DailyGoldCoinPoint,
   nextBusinessDayIso,
   almatyNow,
   almatyTodayIso,
@@ -69,23 +70,21 @@ export default function GoldCoinPage() {
   const latest = series && series.length > 0 ? series[series.length - 1] : null;
 
   const goldSpotOk = snapshot && snapshot.goldSpot.status === "ok" ? snapshot.goldSpot : null;
+  const swissquoteOk =
+    snapshot && snapshot.swissquoteSpot.status === "ok" ? snapshot.swissquoteSpot : null;
   const kaseOk = snapshot && snapshot.kase.status === "ok" ? snapshot.kase : null;
-  const forecastPrice =
-    goldSpotOk && kaseOk ? (goldSpotOk.price / 20) * kaseOk.averagePrice : null;
-
-  const diffAmount =
-    forecastPrice !== null && latest ? forecastPrice - latest.goldCoinPrice : null;
-  const diffPercent =
-    diffAmount !== null && latest ? (diffAmount / latest.goldCoinPrice) * 100 : null;
+  const forecastGoldApi = goldSpotOk && kaseOk ? coinPrice(goldSpotOk.price, kaseOk.averagePrice) : null;
+  const forecastSwissquote =
+    swissquoteOk && kaseOk ? coinPrice(swissquoteOk.price, kaseOk.averagePrice) : null;
 
   const forecastFixing = snapshot?.forecastFixing ?? null;
-  const tomorrowForecastPrice = forecastFixing
-    ? (forecastFixing.goldSpotPrice / 20) * forecastFixing.kaseRate
+  const tomorrowGoldApi = forecastFixing
+    ? coinPrice(forecastFixing.goldSpotPrice, forecastFixing.kaseRate)
     : null;
-  const tomorrowDiffAmount =
-    tomorrowForecastPrice !== null && latest ? tomorrowForecastPrice - latest.goldCoinPrice : null;
-  const tomorrowDiffPercent =
-    tomorrowDiffAmount !== null && latest ? (tomorrowDiffAmount / latest.goldCoinPrice) * 100 : null;
+  const tomorrowSwissquote =
+    forecastFixing && forecastFixing.swissquotePrice !== null
+      ? coinPrice(forecastFixing.swissquotePrice, forecastFixing.kaseRate)
+      : null;
 
   const nextBusinessDate = nextBusinessDayIso(almatyNow());
 
@@ -214,24 +213,22 @@ export default function GoldCoinPage() {
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-lg border-2 border-slate-300 p-5 dark:border-slate-700">
             <h2 className="text-lg font-medium">Прогноз по текущим данным</h2>
-            {forecastPrice !== null ? (
-              <>
-                <p className="mt-2 text-3xl font-bold">{formatMoneyPrecise(forecastPrice)}</p>
-                {latest && diffAmount !== null && diffPercent !== null && (
-                  <p className={`mt-1 text-base font-medium ${changeColorClass(diffAmount)}`}>
-                    {formatSignedMoneyPrecise(diffAmount)} ({formatSignedPercentPrecise(diffPercent)}) к
-                    цене Нацбанка на {formatDateWithWeekday(latest.date)}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="mt-2 text-sm text-red-600 dark:text-red-400">
-                Недоступно: нужны цена золота (Gold-API) и курс KASE, а один из них не загрузился.
-              </p>
-            )}
+            <ForecastLine
+              label="По Gold-API"
+              price={forecastGoldApi}
+              latest={latest}
+              unavailable="Недоступно: не загрузилась цена Gold-API или курс KASE."
+            />
+            <ForecastLine
+              label="По Swissquote"
+              price={forecastSwissquote}
+              latest={latest}
+              unavailable="Недоступно: не загрузилась цена Swissquote или курс KASE."
+            />
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Расчёт: (цена золота Gold-API ÷ 20) × средневзвешенный курс USD/KZT KASE прямо
-              сейчас — живые данные на момент нажатия кнопки, а не прогноз на конкретный день.
+              Расчёт: (цена золота ÷ 20) × средневзвешенный курс USD/KZT KASE прямо сейчас,
+              отдельно по каждому источнику цены — живые данные на момент нажатия кнопки, а не
+              прогноз на конкретный день.
             </p>
           </div>
 
@@ -239,16 +236,20 @@ export default function GoldCoinPage() {
             <h2 className="text-lg font-medium">
               Прогноз на {formatDateWithWeekday(nextBusinessDate)}
             </h2>
-            {tomorrowForecastPrice !== null ? (
+            {forecastFixing ? (
               <>
-                <p className="mt-2 text-3xl font-bold">{formatMoneyPrecise(tomorrowForecastPrice)}</p>
-                {latest && tomorrowDiffAmount !== null && tomorrowDiffPercent !== null && (
-                  <p className={`mt-1 text-base font-medium ${changeColorClass(tomorrowDiffAmount)}`}>
-                    {formatSignedMoneyPrecise(tomorrowDiffAmount)} (
-                    {formatSignedPercentPrecise(tomorrowDiffPercent)}) к цене Нацбанка на{" "}
-                    {formatDateWithWeekday(latest.date)}
-                  </p>
-                )}
+                <ForecastLine
+                  label="По Gold-API"
+                  price={tomorrowGoldApi}
+                  latest={latest}
+                  unavailable="Нет данных."
+                />
+                <ForecastLine
+                  label="По Swissquote"
+                  price={tomorrowSwissquote}
+                  latest={latest}
+                  unavailable="Нет данных Swissquote за эту фиксацию."
+                />
               </>
             ) : (
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -257,8 +258,8 @@ export default function GoldCoinPage() {
               </p>
             )}
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Расчёт: цена золота Gold-API и курс USD/KZT KASE фиксируются раз в день — из всех
-              обновлений начиная с 15:00 по Алматы выбирается то, что ближе всего к 15:30.
+              Расчёт: цены золота Gold-API и Swissquote и курс USD/KZT KASE фиксируются раз в день
+              — из всех обновлений начиная с 15:00 по Алматы выбирается то, что ближе всего к 15:30.
               Сохраняется до 9:00 следующего рабочего дня (выходные и праздники РК — не рабочие).
             </p>
           </div>
@@ -277,6 +278,16 @@ export default function GoldCoinPage() {
               value={goldSpotOk ? `${goldSpotOk.price.toFixed(2)} USD` : null}
               error={snapshot.goldSpot.status === "error" ? snapshot.goldSpot.message : null}
             />
+            <SourceCard
+              title="Swissquote — золото, спот (USD/тройская унция, середина bid/ask)"
+              href="https://www.swissquote.com/"
+              value={swissquoteOk ? `${swissquoteOk.price.toFixed(2)} USD` : null}
+              error={
+                snapshot.swissquoteSpot.status === "error" ? snapshot.swissquoteSpot.message : null
+              }
+            >
+              {swissquoteOk && <p>Котировка от {formatSnapshotTime(swissquoteOk.asOf)}.</p>}
+            </SourceCard>
             <SourceCard
               title="KASE — USDKZT_TOM, средневзвешенная цена"
               href="https://kase.kz/ru/account/trades"
@@ -343,7 +354,7 @@ export default function GoldCoinPage() {
             </SourceCard>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Все три источника запрошены на сервере в {formatSnapshotTime(snapshot.generatedAt)} —
+            Все источники запрошены на сервере в {formatSnapshotTime(snapshot.generatedAt)} —
             в момент нажатия кнопки, а не заранее. Нажмите ещё раз, чтобы обновить.
           </p>
         </section>
@@ -352,6 +363,46 @@ export default function GoldCoinPage() {
       {market && <GoldPriceChart />}
 
       {isAdmin(user) && <GoldPurchaseLimits user={user} />}
+    </div>
+  );
+}
+
+// Gold Coin = 1/20 troy ounce, priced in tenge at the given USD/KZT rate.
+function coinPrice(spotUsdPerOunce: number, usdKzt: number): number {
+  return (spotUsdPerOunce / 20) * usdKzt;
+}
+
+function ForecastLine({
+  label,
+  price,
+  latest,
+  unavailable,
+}: {
+  label: string;
+  price: number | null;
+  latest: DailyGoldCoinPoint | null;
+  unavailable: string;
+}) {
+  const diffAmount = price !== null && latest ? price - latest.goldCoinPrice : null;
+  const diffPercent =
+    diffAmount !== null && latest ? (diffAmount / latest.goldCoinPrice) * 100 : null;
+
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      {price === null ? (
+        <p className="text-sm text-red-600 dark:text-red-400">{unavailable}</p>
+      ) : (
+        <>
+          <p className="text-2xl font-bold">{formatMoneyPrecise(price)}</p>
+          {latest && diffAmount !== null && diffPercent !== null && (
+            <p className={`text-sm font-medium ${changeColorClass(diffAmount)}`}>
+              {formatSignedMoneyPrecise(diffAmount)} ({formatSignedPercentPrecise(diffPercent)}) к
+              цене Нацбанка на {formatDateWithWeekday(latest.date)}
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }

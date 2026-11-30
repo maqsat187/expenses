@@ -1,5 +1,5 @@
 // Client-side reader for /api/market-data — our own server route, which
-// fetches Gold-API, KASE and the National Bank server-side (see
+// fetches Gold-API, Swissquote, KASE and the National Bank server-side (see
 // marketSources.ts). Because the request goes to our own origin there's no
 // cross-origin call from the browser and nothing for CORS to block, which is
 // what makes KASE and the National Bank reachable at all.
@@ -11,6 +11,10 @@ export type SnapshotEntry<T> = ({ status: "ok" } & T) | { status: "error"; messa
 export type MarketData = {
   generatedAt: string;
   goldSpot: SnapshotEntry<{ price: number }>;
+  // A second gold spot source, shown alongside Gold-API to compare which
+  // one tracks the National Bank's price more closely. asOf is the quote's
+  // own timestamp (on weekends, the last quote before the market closed).
+  swissquoteSpot: SnapshotEntry<{ price: number; asOf: string }>;
   kase: SnapshotEntry<{
     averagePrice: number;
     isRealtime: boolean;
@@ -46,6 +50,7 @@ export type MarketData = {
   forecastFixing: {
     date: string;
     goldSpotPrice: number;
+    swissquotePrice: number | null;
     kaseRate: number;
     kaseAsOf: string;
     capturedAt: string;

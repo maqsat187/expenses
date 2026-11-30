@@ -103,6 +103,30 @@ export async function fetchGoldSpot() {
   return { price: data.price };
 }
 
+// --- GOLD SPOT USD (Swissquote) -------------------------------------------
+// Swissquote's public quote feed: live interbank bid/ask, no key needed.
+// Used as a second spot source alongside Gold-API to compare which tracks
+// the National Bank's price more closely; the price is the bid/ask mid.
+export async function fetchSwissquoteSpot() {
+  const response = await request(
+    "https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD",
+    { headers: { Accept: "application/json" } },
+  );
+  const data = (await response.json()) as {
+    ts?: number;
+    spreadProfilePrices?: { bid?: number; ask?: number }[];
+  }[];
+  const quote = data?.[0];
+  const prices = quote?.spreadProfilePrices?.[0];
+  if (typeof prices?.bid !== "number" || typeof prices?.ask !== "number") {
+    throw new Error("В ответе Swissquote нет цены bid/ask.");
+  }
+  return {
+    price: (prices.bid + prices.ask) / 2,
+    asOf: new Date(quote?.ts ?? Date.now()).toISOString(),
+  };
+}
+
 // --- KASE USDKZT_TOM weighted average -------------------------------------
 // Two-step flow: fetch a CSRF token, then POST to the quote-monitor
 // endpoint. Node's fetch has no cookie jar, so the session cookies from step
@@ -412,8 +436,9 @@ async function getActiveForecastFixing(): Promise<GoldForecastFixing | null> {
 }
 
 export async function collectMarketData(): Promise<MarketData> {
-  const [goldSpot, kase, nbkGold] = await Promise.all([
+  const [goldSpot, swissquoteSpot, kase, nbkGold] = await Promise.all([
     collect(fetchGoldSpot),
+    collect(fetchSwissquoteSpot),
     collect(fetchKaseAverage),
     collect(fetchNbkGold),
   ]);
@@ -432,6 +457,7 @@ export async function collectMarketData(): Promise<MarketData> {
       await saveForecastFixingIfCloser(
         kaseAsOfDateIso,
         goldSpot.price,
+        swissquoteSpot.status === "ok" ? swissquoteSpot.price : null,
         kase.averagePrice,
         kase.asOf,
         distance,
@@ -443,6 +469,7 @@ export async function collectMarketData(): Promise<MarketData> {
   return {
     generatedAt: new Date().toISOString(),
     goldSpot,
+    swissquoteSpot,
     kase,
     nbkGold,
     crossCheck: crossCheckGoldGram(nbkGold, goldSpot, kase),

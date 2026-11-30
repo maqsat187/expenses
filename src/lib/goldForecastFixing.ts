@@ -15,6 +15,9 @@ import { supabase } from "@/lib/supabase";
 export type GoldForecastFixing = {
   date: string;
   goldSpotPrice: number;
+  // Null when Swissquote didn't answer at capture time, and for fixings
+  // captured before it was added as a second source.
+  swissquotePrice: number | null;
   kaseRate: number;
   kaseAsOf: string;
   capturedAt: string;
@@ -25,6 +28,7 @@ export type GoldForecastFixing = {
 export async function saveForecastFixingIfCloser(
   date: string,
   goldSpotPrice: number,
+  swissquotePrice: number | null,
   kaseRate: number,
   kaseAsOf: string,
   distanceToTargetMs: number,
@@ -41,6 +45,7 @@ export async function saveForecastFixingIfCloser(
       {
         date,
         gold_spot_price: goldSpotPrice,
+        swissquote_price: swissquotePrice,
         kase_rate: kaseRate,
         kase_as_of: kaseAsOf,
       },
@@ -67,6 +72,7 @@ export async function loadForecastFixing(date: string): Promise<GoldForecastFixi
   return {
     date: data.date,
     goldSpotPrice: data.gold_spot_price,
+    swissquotePrice: data.swissquote_price ?? null,
     kaseRate: data.kase_rate,
     kaseAsOf: data.kase_as_of,
     capturedAt: data.captured_at,
