@@ -16,7 +16,8 @@ export async function POST(request: NextRequest) {
   const surname = typeof body?.surname === "string" ? body.surname : "";
   const name = typeof body?.name === "string" ? body.name : "";
   const date = typeof body?.date === "string" ? body.date : "";
-  const coinPrice = typeof body?.coinPrice === "number" ? body.coinPrice : NaN;
+  const coinPrice =
+    typeof body?.coinPrice === "number" ? Math.round(body.coinPrice * 100) / 100 : NaN;
 
   const identity = `${surname} ${name}`;
   if (!canEditGoldPrice(identity)) {

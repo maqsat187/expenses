@@ -403,17 +403,16 @@ function NbkOverrideForm({
   currentValue: number | null;
   onSaved: () => void;
 }) {
-  const [value, setValue] = useState(
-    currentValue !== null ? String(Math.round(currentValue)) : "",
-  );
+  const [value, setValue] = useState(currentValue !== null ? currentValue.toFixed(2) : "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const coinPrice = Number(value);
-    if (!Number.isFinite(coinPrice) || coinPrice <= 0) {
-      setError("Введите цену числом больше нуля.");
+    const normalized = value.replace(/\s/g, "").replace(",", ".");
+    const coinPrice = Number(normalized);
+    if (!/^\d+(\.\d{1,2})?$/.test(normalized) || coinPrice <= 0) {
+      setError("Введите цену числом больше нуля, не больше двух знаков после запятой.");
       return;
     }
 
@@ -457,9 +456,9 @@ function NbkOverrideForm({
         </label>
         <input
           id="nbk-override-price"
-          type="number"
-          min="0"
-          step="1"
+          type="text"
+          inputMode="decimal"
+          placeholder="например 86543,21"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           className="w-40 rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"

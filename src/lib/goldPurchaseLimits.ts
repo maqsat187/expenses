@@ -1,16 +1,23 @@
 // Server-only. Tracks gold coin purchases against Tabys's 100-coin/month
 // limit per person, and computes when each purchase's quantity frees back
-// up — 30 calendar days after the purchase date. Visible only to
-// Жайсанбаев Максат (see /api/gold/purchase-limits and its list/ route,
-// gated with goldAuth's isAdmin).
+// up — the same date of the next month. Visible only to Жайсанбаев Максат
+// (see /api/gold/purchase-limits and its list/ route, gated with goldAuth's
+// isAdmin).
 import { supabase } from "@/lib/supabase";
-import { addDaysIso } from "@/lib/goldHistory";
 
 export type Person = "Максат" | "Мика" | "Мама";
 
 export const PEOPLE: Person[] = ["Максат", "Мика", "Мама"];
 
-const RELEASE_DAYS = 30;
+// Same day-of-month next month; when that day doesn't exist (Jan 31 → Feb),
+// the last day of the next month.
+function releaseDateIso(purchaseDateIso: string): string {
+  const [year, month, day] = purchaseDateIso.split("-").map(Number);
+  const lastDayOfNextMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, lastDayOfNextMonth)))
+    .toISOString()
+    .slice(0, 10);
+}
 
 export type PurchaseLimitEntry = {
   id: number;
@@ -61,7 +68,7 @@ export async function listPurchases(): Promise<PurchaseLimitEntry[]> {
     person: row.person,
     purchaseDate: row.purchase_date,
     quantity: row.quantity,
-    releaseDate: addDaysIso(row.purchase_date, RELEASE_DAYS),
+    releaseDate: releaseDateIso(row.purchase_date),
     enteredBy: row.entered_by,
     enteredAt: row.entered_at,
   }));

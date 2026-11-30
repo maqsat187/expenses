@@ -174,8 +174,8 @@ export function GoldPurchaseLimits({ user }: { user: string }) {
         Лимиты покупок Gold Coin (Табыс)
       </h2>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Лимит — 100 монет в месяц на человека. После покупки количество освобождается через 30
-        календарных дней с даты покупки.
+        Лимит — 100 монет в месяц на человека. После покупки количество освобождается в то же
+        число следующего месяца (если такого числа нет — в последний день месяца).
       </p>
 
       {loadError && <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>}
