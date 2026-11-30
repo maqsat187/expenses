@@ -4,8 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { formatDateWithWeekday } from "@/lib/format";
 import { almatyTodayIso } from "@/lib/goldHistory";
 
-type Person = "Максат" | "Мика" | "Мама";
-const PEOPLE: Person[] = ["Максат", "Мика", "Мама"];
+type Person = "Максат" | "Мика" | "Мама" | "Жадра";
+const PEOPLE: Person[] = ["Максат", "Мика", "Мама", "Жадра"];
 
 type PurchaseEntry = {
   id: number;

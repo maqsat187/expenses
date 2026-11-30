@@ -5,9 +5,9 @@
 // isAdmin).
 import { supabase } from "@/lib/supabase";
 
-export type Person = "Максат" | "Мика" | "Мама";
+export type Person = "Максат" | "Мика" | "Мама" | "Жадра";
 
-export const PEOPLE: Person[] = ["Максат", "Мика", "Мама"];
+export const PEOPLE: Person[] = ["Максат", "Мика", "Мама", "Жадра"];
 
 // Same day-of-month next month; when that day doesn't exist (Jan 31 → Feb),
 // the last day of the next month.
