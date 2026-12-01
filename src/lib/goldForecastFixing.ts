@@ -14,9 +14,9 @@ import { supabase } from "@/lib/supabase";
 
 export type GoldForecastFixing = {
   date: string;
-  goldSpotPrice: number;
-  // Null when Swissquote didn't answer at capture time, and for fixings
-  // captured before it was added as a second source.
+  // Null when Gold-API didn't answer at capture time.
+  goldSpotPrice: number | null;
+  // Null only for fixings captured before Swissquote was added.
   swissquotePrice: number | null;
   kaseRate: number;
   kaseAsOf: string;
@@ -27,8 +27,8 @@ export type GoldForecastFixing = {
 // errors are swallowed here rather than thrown.
 export async function saveForecastFixingIfCloser(
   date: string,
-  goldSpotPrice: number,
-  swissquotePrice: number | null,
+  goldSpotPrice: number | null,
+  swissquotePrice: number,
   kaseRate: number,
   kaseAsOf: string,
   distanceToTargetMs: number,

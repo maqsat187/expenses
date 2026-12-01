@@ -1,7 +1,8 @@
 // Checked every 15 minutes by an external scheduler (a cron-job.org job;
 // GitHub Actions' schedule trigger never fired for this repo, and Vercel
-// Cron on the Hobby plan only allows once a day): if the forecast gold price -- the same tenge figure as the first box on
-// the Gold Coin page, goldSpot converted through the live KASE rate, see
+// Cron on the Hobby plan only allows once a day): if the forecast gold price
+// -- the same tenge figure as the first box on the Gold Coin page, the
+// Swissquote spot converted through the live KASE rate, see
 // getForecastPrice() -- has moved MOVE_THRESHOLD_PERCENT since the last
 // alert, posts about it to the Telegram group (src/lib/telegram.ts) and
 // remembers the new price as the baseline for the next check
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
 
     const direction = changePercent > 0 ? "📈 выросла" : "📉 упала";
     const text =
-      `${direction} на ${formatSignedPercentPrecise(changePercent)} — прогнозная цена золота (Gold Coin)\n` +
+      `${direction} на ${formatSignedPercentPrecise(changePercent)} — прогнозная цена золота (Gold Coin, Swissquote)\n` +
       `Было: ${formatMoneyPrecise(state.lastAlertPrice)} (${formatAlmaty(new Date(state.lastAlertAt))})\n` +
       `Сейчас: ${formatMoneyPrecise(price)} (${formatAlmaty(new Date())})`;
 

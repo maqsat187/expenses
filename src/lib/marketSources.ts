@@ -449,15 +449,18 @@ export async function collectMarketData(): Promise<MarketData> {
   // live read right now catches the value that was actually live earlier
   // today, whenever someone happens to load the page afterwards, while
   // still refusing a snapshot from an earlier day.
-  if (goldSpot.status === "ok" && kase.status === "ok") {
+  //
+  // Swissquote is the forecast's source; Gold-API is still captured when
+  // available, only to compare the two against the NBK price later.
+  if (swissquoteSpot.status === "ok" && kase.status === "ok") {
     const kaseAsOfAlmaty = toAlmatyShifted(kase.asOf);
     const kaseAsOfDateIso = kaseAsOfAlmaty.toISOString().slice(0, 10);
     if (kaseAsOfDateIso === almatyTodayIso() && isInFixingWindow(kaseAsOfAlmaty)) {
       const distance = Math.abs(new Date(kase.asOf).getTime() - fixingTargetMs(kaseAsOfDateIso));
       await saveForecastFixingIfCloser(
         kaseAsOfDateIso,
-        goldSpot.price,
-        swissquoteSpot.status === "ok" ? swissquoteSpot.price : null,
+        goldSpot.status === "ok" ? goldSpot.price : null,
+        swissquoteSpot.price,
         kase.averagePrice,
         kase.asOf,
         distance,

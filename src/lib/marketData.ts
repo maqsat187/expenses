@@ -49,7 +49,7 @@ export type MarketData = {
   // when nothing is currently valid.
   forecastFixing: {
     date: string;
-    goldSpotPrice: number;
+    goldSpotPrice: number | null;
     swissquotePrice: number | null;
     kaseRate: number;
     kaseAsOf: string;

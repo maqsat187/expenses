@@ -73,14 +73,12 @@ export default function GoldCoinPage() {
   const swissquoteOk =
     snapshot && snapshot.swissquoteSpot.status === "ok" ? snapshot.swissquoteSpot : null;
   const kaseOk = snapshot && snapshot.kase.status === "ok" ? snapshot.kase : null;
-  const forecastGoldApi = goldSpotOk && kaseOk ? coinPrice(goldSpotOk.price, kaseOk.averagePrice) : null;
+  // Gold-API's forecast is temporarily hidden (it drifted from the interbank
+  // spot); only its raw price is still shown in the sources section.
   const forecastSwissquote =
     swissquoteOk && kaseOk ? coinPrice(swissquoteOk.price, kaseOk.averagePrice) : null;
 
   const forecastFixing = snapshot?.forecastFixing ?? null;
-  const tomorrowGoldApi = forecastFixing
-    ? coinPrice(forecastFixing.goldSpotPrice, forecastFixing.kaseRate)
-    : null;
   const tomorrowSwissquote =
     forecastFixing && forecastFixing.swissquotePrice !== null
       ? coinPrice(forecastFixing.swissquotePrice, forecastFixing.kaseRate)
@@ -214,21 +212,14 @@ export default function GoldCoinPage() {
           <div className="rounded-lg border-2 border-slate-300 p-5 dark:border-slate-700">
             <h2 className="text-lg font-medium">Прогноз по текущим данным</h2>
             <ForecastLine
-              label="По Gold-API"
-              price={forecastGoldApi}
-              latest={latest}
-              unavailable="Недоступно: не загрузилась цена Gold-API или курс KASE."
-            />
-            <ForecastLine
               label="По Swissquote"
               price={forecastSwissquote}
               latest={latest}
               unavailable="Недоступно: не загрузилась цена Swissquote или курс KASE."
             />
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Расчёт: (цена золота ÷ 20) × средневзвешенный курс USD/KZT KASE прямо сейчас,
-              отдельно по каждому источнику цены — живые данные на момент нажатия кнопки, а не
-              прогноз на конкретный день.
+              Расчёт: (цена золота Swissquote ÷ 20) × средневзвешенный курс USD/KZT KASE прямо
+              сейчас — живые данные на момент нажатия кнопки, а не прогноз на конкретный день.
             </p>
           </div>
 
@@ -237,20 +228,12 @@ export default function GoldCoinPage() {
               Прогноз на {formatDateWithWeekday(nextBusinessDate)}
             </h2>
             {forecastFixing ? (
-              <>
-                <ForecastLine
-                  label="По Gold-API"
-                  price={tomorrowGoldApi}
-                  latest={latest}
-                  unavailable="Нет данных."
-                />
-                <ForecastLine
-                  label="По Swissquote"
-                  price={tomorrowSwissquote}
-                  latest={latest}
-                  unavailable="Нет данных Swissquote за эту фиксацию."
-                />
-              </>
+              <ForecastLine
+                label="По Swissquote"
+                price={tomorrowSwissquote}
+                latest={latest}
+                unavailable="Нет данных Swissquote за эту фиксацию."
+              />
             ) : (
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                 Появится после 15:30 по Алматы — фиксируется по показанию KASE, ближайшему к этому
@@ -258,8 +241,8 @@ export default function GoldCoinPage() {
               </p>
             )}
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Расчёт: цены золота Gold-API и Swissquote и курс USD/KZT KASE фиксируются раз в день
-              — из всех обновлений начиная с 15:00 по Алматы выбирается то, что ближе всего к 15:30.
+              Расчёт: цена золота Swissquote и курс USD/KZT KASE фиксируются раз в день — из всех
+              обновлений начиная с 15:00 по Алматы выбирается то, что ближе всего к 15:30.
               Сохраняется до 9:00 следующего рабочего дня (выходные и праздники РК — не рабочие).
             </p>
           </div>
