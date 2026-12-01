@@ -435,6 +435,48 @@ async function getActiveForecastFixing(): Promise<GoldForecastFixing | null> {
   return null;
 }
 
+// KASE only trades live roughly 10:30-15:45 Almaty — outside that window
+// every fetch falls back to the last snapshot (kase.stale = true), so
+// checking kase.asOf itself (live or snapshot) rather than requiring a live
+// read right now catches the value that was actually live earlier today,
+// whenever someone happens to load the page afterwards, while still
+// refusing a snapshot from an earlier day.
+//
+// Swissquote is the forecast's source; Gold-API is still captured when
+// available, only to compare the two against the NBK price later.
+async function saveFixingIfInWindow(
+  goldSpot: MarketData["goldSpot"],
+  swissquoteSpot: MarketData["swissquoteSpot"],
+  kase: MarketData["kase"],
+): Promise<void> {
+  if (swissquoteSpot.status !== "ok" || kase.status !== "ok") return;
+  const kaseAsOfAlmaty = toAlmatyShifted(kase.asOf);
+  const kaseAsOfDateIso = kaseAsOfAlmaty.toISOString().slice(0, 10);
+  if (kaseAsOfDateIso !== almatyTodayIso() || !isInFixingWindow(kaseAsOfAlmaty)) return;
+  const distance = Math.abs(new Date(kase.asOf).getTime() - fixingTargetMs(kaseAsOfDateIso));
+  await saveForecastFixingIfCloser(
+    kaseAsOfDateIso,
+    goldSpot.status === "ok" ? goldSpot.price : null,
+    swissquoteSpot.price,
+    kase.averagePrice,
+    kase.asOf,
+    distance,
+  );
+}
+
+// Same fixing capture a page visit does, without the page's other data --
+// called by the 15:30 scheduled broadcast so the fixing doesn't depend on
+// someone opening the site. Never throws.
+export async function captureForecastFixing(): Promise<void> {
+  if (!isInFixingWindow(almatyNow())) return;
+  const [goldSpot, swissquoteSpot, kase] = await Promise.all([
+    collect(fetchGoldSpot),
+    collect(fetchSwissquoteSpot),
+    collect(fetchKaseAverage),
+  ]);
+  await saveFixingIfInWindow(goldSpot, swissquoteSpot, kase);
+}
+
 export async function collectMarketData(): Promise<MarketData> {
   const [goldSpot, swissquoteSpot, kase, nbkGold] = await Promise.all([
     collect(fetchGoldSpot),
@@ -443,30 +485,7 @@ export async function collectMarketData(): Promise<MarketData> {
     collect(fetchNbkGold),
   ]);
 
-  // KASE only trades live roughly 10:30-15:45 Almaty — outside that window
-  // every fetch falls back to the last snapshot (kase.stale = true), so
-  // checking kase.asOf itself (live or snapshot) rather than requiring a
-  // live read right now catches the value that was actually live earlier
-  // today, whenever someone happens to load the page afterwards, while
-  // still refusing a snapshot from an earlier day.
-  //
-  // Swissquote is the forecast's source; Gold-API is still captured when
-  // available, only to compare the two against the NBK price later.
-  if (swissquoteSpot.status === "ok" && kase.status === "ok") {
-    const kaseAsOfAlmaty = toAlmatyShifted(kase.asOf);
-    const kaseAsOfDateIso = kaseAsOfAlmaty.toISOString().slice(0, 10);
-    if (kaseAsOfDateIso === almatyTodayIso() && isInFixingWindow(kaseAsOfAlmaty)) {
-      const distance = Math.abs(new Date(kase.asOf).getTime() - fixingTargetMs(kaseAsOfDateIso));
-      await saveForecastFixingIfCloser(
-        kaseAsOfDateIso,
-        goldSpot.status === "ok" ? goldSpot.price : null,
-        swissquoteSpot.price,
-        kase.averagePrice,
-        kase.asOf,
-        distance,
-      );
-    }
-  }
+  await saveFixingIfInWindow(goldSpot, swissquoteSpot, kase);
   const forecastFixing = await getActiveForecastFixing();
 
   return {

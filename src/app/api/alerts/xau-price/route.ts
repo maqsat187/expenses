@@ -5,10 +5,15 @@
 // holidays (and re-checks weekends, as a safety net for a manual run) so a
 // holiday never gets a broadcast.
 //
+// The 15:30 call also captures the day's forecast fixing (a no-op for the
+// earlier calls, which fall before the 15:00 window), so the "forecast for
+// tomorrow" doesn't depend on someone opening the site after 15:00.
+//
 // Protected by CRON_SECRET the same way as xau-move/route.ts.
 import { NextRequest, NextResponse } from "next/server";
 import { almatyNow, isWeekendOrHoliday } from "@/lib/goldHistory";
 import { buildForecastPriceMessage } from "@/lib/goldForecastPrice";
+import { captureForecastFixing } from "@/lib/marketSources";
 import { sendTelegramMessage } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +29,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const text = await buildForecastPriceMessage();
+    const [text] = await Promise.all([buildForecastPriceMessage(), captureForecastFixing()]);
     await sendTelegramMessage(text);
     return NextResponse.json({ status: "sent" });
   } catch (err) {
