@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
 
     const direction = changePercent > 0 ? "📈 выросла" : "📉 упала";
     const text =
-      `${direction} на ${formatSignedPercentPrecise(changePercent)} — прогнозная цена золота (Gold Coin, Swissquote)\n` +
+      `${direction} на ${formatSignedPercentPrecise(changePercent)} — прогнозная цена золота (Gold Coin)\n` +
       `Было: ${formatMoneyPrecise(state.lastAlertPrice)} (${formatAlmaty(new Date(state.lastAlertAt))})\n` +
       `Сейчас: ${formatMoneyPrecise(price)} (${formatAlmaty(new Date())})`;
 

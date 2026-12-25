@@ -18,7 +18,9 @@ import {
   formatSignedMoneyPrecise,
   formatSignedPercentPrecise,
   formatDateWithWeekday,
+  formatUsdPrecise,
 } from "@/lib/format";
+import { goldPriceOverrideFor } from "@/lib/goldPriceOverrides";
 import { clearCurrentUser, isAdmin, canEditGoldPrice } from "@/lib/goldAuth";
 import { useGoldAuthGuard } from "@/lib/useGoldAuthGuard";
 import { GoldPurchaseLimits } from "@/components/GoldPurchaseLimits";
@@ -73,18 +75,24 @@ export default function GoldCoinPage() {
   const swissquoteOk =
     snapshot && snapshot.swissquoteSpot.status === "ok" ? snapshot.swissquoteSpot : null;
   const kaseOk = snapshot && snapshot.kase.status === "ok" ? snapshot.kase : null;
+  const nextBusinessDate = nextBusinessDayIso(almatyNow());
+
   // Gold-API's forecast is temporarily hidden (it drifted from the interbank
-  // spot); only its raw price is still shown in the sources section.
-  const forecastSwissquote =
-    swissquoteOk && kaseOk ? coinPrice(swissquoteOk.price, kaseOk.averagePrice) : null;
+  // spot); only its raw price is still shown in the sources section. A fixed
+  // gold price for the NBK date being forecast (LBMA holidays) replaces the
+  // Swissquote spot.
+  const fixedSpotNow = goldPriceOverrideFor(nextBusinessDate);
+  const currentSpot = fixedSpotNow ?? swissquoteOk?.price ?? null;
+  const forecastCurrent =
+    currentSpot !== null && kaseOk ? coinPrice(currentSpot, kaseOk.averagePrice) : null;
 
   const forecastFixing = snapshot?.forecastFixing ?? null;
-  const tomorrowSwissquote =
-    forecastFixing && forecastFixing.swissquotePrice !== null
-      ? coinPrice(forecastFixing.swissquotePrice, forecastFixing.kaseRate)
-      : null;
-
-  const nextBusinessDate = nextBusinessDayIso(almatyNow());
+  const fixedSpotTomorrow = forecastFixing
+    ? goldPriceOverrideFor(nextBusinessDayIso(new Date(`${forecastFixing.date}T00:00:00.000Z`)))
+    : null;
+  const tomorrowSpot = fixedSpotTomorrow ?? forecastFixing?.swissquotePrice ?? null;
+  const forecastTomorrow =
+    forecastFixing && tomorrowSpot !== null ? coinPrice(tomorrowSpot, forecastFixing.kaseRate) : null;
 
   const todayIso = almatyTodayIso();
   const nbkHasLiveToday = nbkOk?.date === todayIso && nbkOk.strategy === "table-rows";
@@ -212,8 +220,8 @@ export default function GoldCoinPage() {
           <div className="rounded-lg border-2 border-slate-300 p-5 dark:border-slate-700">
             <h2 className="text-lg font-medium">Прогноз по текущим данным</h2>
             <ForecastLine
-              label="По Swissquote"
-              price={forecastSwissquote}
+              label={spotLabel(fixedSpotNow)}
+              price={forecastCurrent}
               latest={latest}
               unavailable="Недоступно: не загрузилась цена Swissquote или курс KASE."
             />
@@ -229,8 +237,8 @@ export default function GoldCoinPage() {
             </h2>
             {forecastFixing ? (
               <ForecastLine
-                label="По Swissquote"
-                price={tomorrowSwissquote}
+                label={spotLabel(fixedSpotTomorrow)}
+                price={forecastTomorrow}
                 latest={latest}
                 unavailable="Нет данных Swissquote за эту фиксацию."
               />
@@ -353,6 +361,12 @@ export default function GoldCoinPage() {
 // Gold Coin = 1/20 troy ounce, priced in tenge at the given USD/KZT rate.
 function coinPrice(spotUsdPerOunce: number, usdKzt: number): number {
   return (spotUsdPerOunce / 20) * usdKzt;
+}
+
+function spotLabel(fixedSpot: number | null): string {
+  return fixedSpot !== null
+    ? `По фиксированной цене золота ${formatUsdPrecise(fixedSpot)} (праздники LBMA)`
+    : "По Swissquote";
 }
 
 function ForecastLine({

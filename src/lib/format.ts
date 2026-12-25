@@ -29,6 +29,14 @@ export function formatMoneyPrecise(amount: number): string {
   return `${number} ₸`;
 }
 
+export function formatUsdPrecise(amount: number): string {
+  const number = new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+  return `${number} $`;
+}
+
 // Short form for tight spaces (chart value labels): "7,5 тыс. ₸" instead of
 // "7 480 ₸". Built from the plain compact number rather than
 // `style: "currency"` + `notation: "compact"`, which prints odd trailing
